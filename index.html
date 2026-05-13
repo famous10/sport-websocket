@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Live Stream</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #0f0f0f;
+      color: #f0f0f0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 20px;
+      min-height: 100vh;
+    }
+
+    h1 {
+      font-size: 1.8rem;
+      margin-bottom: 10px;
+      color: #ff4d4d;
+    }
+
+    #status {
+      font-size: 0.9rem;
+      margin-bottom: 20px;
+      padding: 6px 14px;
+      border-radius: 20px;
+      background: #1e1e1e;
+      color: #aaa;
+    }
+
+    #status.connected { color: #4cff91; }
+    #status.disconnected { color: #ff4d4d; }
+
+    #feed {
+      width: 100%;
+      max-width: 700px;
+      background: #1a1a1a;
+      border-radius: 12px;
+      padding: 20px;
+      height: 350px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 20px;
+      border: 1px solid #2a2a2a;
+    }
+
+    .message {
+      background: #252525;
+      border-left: 3px solid #ff4d4d;
+      padding: 10px 14px;
+      border-radius: 6px;
+      font-size: 0.95rem;
+      animation: fadeIn 0.3s ease;
+    }
+
+    .message .meta {
+      font-size: 0.75rem;
+      color: #888;
+      margin-bottom: 4px;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    #inputArea {
+      display: flex;
+      width: 100%;
+      max-width: 700px;
+      gap: 10px;
+    }
+
+    #messageInput {
+      flex: 1;
+      padding: 12px 16px;
+      border-radius: 8px;
+      border: 1px solid #333;
+      background: #1e1e1e;
+      color: #f0f0f0;
+      font-size: 1rem;
+      outline: none;
+    }
+
+    #messageInput:focus {
+      border-color: #ff4d4d;
+    }
+
+    #sendBtn {
+      padding: 12px 24px;
+      background: #ff4d4d;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    #sendBtn:hover { background: #e03c3c; }
+    #sendBtn:disabled { background: #555; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+
+  <h1>🔴 Live Broadcast</h1>
+  <div id="status" class="disconnected">Disconnected</div>
+
+  <div id="feed"></div>
+
+  <div id="inputArea">
+    <input id="messageInput" type="text" placeholder="Type a message to broadcast..." />
+    <button id="sendBtn" disabled>Send</button>
+  </div>
+
+  <script>
+    const feed = document.getElementById('feed');
+    const statusEl = document.getElementById('status');
+    const input = document.getElementById('messageInput');
+    const sendBtn = document.getElementById('sendBtn');
+
+    const ws = new WebSocket(`ws://${location.host}`);
+
+    ws.onopen = () => {
+      statusEl.textContent = '🟢 Connected';
+      statusEl.className = 'connected';
+      sendBtn.disabled = false;
+    };
+
+    ws.onclose = () => {
+      statusEl.textContent = '🔴 Disconnected';
+      statusEl.className = 'disconnected';
+      sendBtn.disabled = true;
+    };
+
+    ws.onerror = () => {
+      statusEl.textContent = '⚠️ Connection Error';
+      statusEl.className = 'disconnected';
+    };
+
+    ws.onmessage = (event) => {
+      const div = document.createElement('div');
+      div.className = 'message';
+      div.innerHTML = `
+        <div class="meta">${new Date().toLocaleTimeString()}</div>
+        <div>${escapeHtml(event.data)}</div>
+      `;
+      feed.appendChild(div);
+      feed.scrollTop = feed.scrollHeight;
+    };
+
+    function sendMessage() {
+      const text = input.value.trim();
+      if (!text || ws.readyState !== WebSocket.OPEN) return;
+      ws.send(text);
+      input.value = '';
+    }
+
+    sendBtn.addEventListener('click', sendMessage);
+
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') sendMessage();
+    });
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+  </script>
+
+</body>
+</html>
